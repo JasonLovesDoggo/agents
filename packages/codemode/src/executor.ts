@@ -288,6 +288,12 @@ export interface DynamicWorkerExecutorOptions {
    * These are available as `env.KEY` inside the sandbox worker.
    */
   bindings?: Record<string, unknown>;
+  /**
+   * CPU time and subrequest limits for each execution, enforced by the
+   * Workers runtime. Unlike `timeout`, `cpuMs` also stops code that never
+   * yields. Local development (`wrangler dev`) does not enforce them.
+   */
+  limits?: WorkerLoaderWorkerCode["limits"];
 }
 
 /**
@@ -314,6 +320,7 @@ export class DynamicWorkerExecutor implements Executor {
   #globalOutbound: Fetcher | null;
   #modules: Record<string, string>;
   #bindings: Record<string, unknown>;
+  #limits: WorkerLoaderWorkerCode["limits"];
 
   constructor(options: DynamicWorkerExecutorOptions) {
     this.#loader = options.loader;
@@ -323,6 +330,7 @@ export class DynamicWorkerExecutor implements Executor {
     const { "executor.js": _, ...safeModules } = options.modules ?? {};
     this.#modules = safeModules;
     this.#bindings = options.bindings ?? {};
+    this.#limits = options.limits;
   }
 
   async execute(
@@ -579,7 +587,8 @@ export class DynamicWorkerExecutor implements Executor {
         "executor.js": executorModule
       },
       globalOutbound: this.#globalOutbound,
-      env: hasEnv ? env : undefined
+      env: hasEnv ? env : undefined,
+      limits: this.#limits
     });
 
     // `worker` (the loaded child Worker) and `entrypoint` (its RPC stub) own
